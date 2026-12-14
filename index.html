@@ -1,4 +1,4 @@
-<!-- 由 build.js 从 index.template.html 生成；资源版本 c1b33ec1；请勿直接编辑 -->
+<!-- 由 build.js 从 index.template.html 生成；资源版本 ebd25750；请勿直接编辑 -->
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -7,7 +7,7 @@
   <!-- 版本号 v=1.6.0：每次改动资源后递增，避免浏览器把新旧脚本混用导致模块错乱 -->
   <meta name="description" content="广州中小学同步学习资料：小学 1—6 年级语文数学英语，初中 7—9 年级语数英及物理化学生物道德与法治历史地理，课前预习、课后复习、课本跟读、通关挑战，支持语音朗读。">
   <title>穗学伴 · 广州中小学同步学习资料</title>
-  <link rel="stylesheet" href="css/style.css?v=c1b33ec1">
+  <link rel="stylesheet" href="css/style.css?v=ebd25750">
 </head>
 <body>
   <div class="app">
@@ -20,28 +20,29 @@
   <div id="modal-root"></div>
 
   <!-- ===== A. 骨架层：仅 config 同步，保证 app.js 执行时 APP_CONFIG 已就绪 ===== -->
-  <script src="js/config.js?v=c1b33ec1"></script>
+  <script src="js/config.js?v=ebd25750"></script>
 
   <!-- ===== B. 首屏层：defer，不阻塞解析，DOMContentLoaded 前按序执行 ===== -->
-  <script defer src="js/data-core.js?v=c1b33ec1"></script>
-  <script defer src="js/data-english.js?v=c1b33ec1"></script>
-  <script defer src="js/data-text.js?v=c1b33ec1"></script>
-  <script defer src="js/data-text-init.js?v=c1b33ec1"></script>
-  <script defer src="js/data-subjects.js?v=c1b33ec1"></script>
-  <script defer src="js/data-basic.js?v=c1b33ec1"></script>
-  <script defer src="js/speech.js?v=c1b33ec1"></script>
-  <script defer src="js/math-drill.js?v=c1b33ec1"></script>
-  <script defer src="js/sound.js?v=c1b33ec1"></script>
-  <script defer src="js/analytics.js?v=c1b33ec1"></script>
-  <script defer src="js/app.js?v=c1b33ec1"></script>
+  <script defer src="js/data-core.js?v=ebd25750"></script>
+  <script defer src="js/data-english.js?v=ebd25750"></script>
+  <script defer src="js/data-text.js?v=ebd25750"></script>
+  <script defer src="js/data-text-init.js?v=ebd25750"></script>
+  <script defer src="js/data-subjects.js?v=ebd25750"></script>
+  <script defer src="js/data-basic.js?v=ebd25750"></script>
+  <script defer src="js/speech.js?v=ebd25750"></script>
+  <script defer src="js/math-drill.js?v=ebd25750"></script>
+  <script defer src="js/sound.js?v=ebd25750"></script>
+  <script defer src="js/analytics.js?v=ebd25750"></script>
+  <script defer src="js/app.js?v=ebd25750"></script>
 
   <!-- ===== C. 字库层：基础引擎 + 按年级小包，不进首屏 ===== -->
   <script>
-  window.__HZ_VER__ = 'c1b33ec1';
-  /* 基础引擎很小：笔顺渲染器 + 元信息；字库小包按年级单独加载 */
+  window.__HZ_VER__ = 'ebd25750';
+  /* 基础引擎：笔顺渲染器 + 元信息 + 165 字课文字库；年级小包按需合并加载 */
   window.HZ_BASE = [
     'vendor/hanzi-writer.min.js',
     'js/hanzi-meta.js',
+    'js/stroke-data.js',
     'js/strokes.js'
   ];
   window.HZ_PACKS = {
@@ -63,10 +64,27 @@
         return;
       }
       var t = document.createElement('script');
-      t.src = src + (window.__HZ_VER__ && window.__HZ_VER__ !== 'c1b33ec1' ? '?v=' + window.__HZ_VER__ : '');
+      t.src = src + (window.__HZ_VER__ && window.__HZ_VER__ !== 'ebd25750' ? '?v=' + window.__HZ_VER__ : '');
       t.onload = res; t.onerror = rej;
       document.head.appendChild(t);
     });
+  }
+  /* 基础引擎必须串行：stroke-data.js 是整体覆盖式赋值，早于各年级合并包；
+   * strokes.js 顶层快照 window.HanziWriter.supported，必须最后加载。
+   * 并行 Promise.all 会让 supported 偶发为 false，导致动画按钮误判为「库未加载」。 */
+  function loadHzBase() {
+    if (window.__hzPending.__base) return window.__hzPending.__base;
+    window.__hzPending.__base = window.HZ_BASE.reduce(function (chain, src) {
+      return chain.then(function () { return loadHzScript(src); });
+    }, Promise.resolve()).then(function () {
+      window.__hzBaseReady = true;
+      /* 修正竞态：若年级包先于基础引擎就绪，补发 ready 并刷新笔顺页 */
+      if (Object.keys(window.__hzPacks).some(function (k) { return window.__hzPacks[k] === 'ready'; })) {
+        window.__hzReady = true;
+        document.dispatchEvent(new CustomEvent('hanzi:ready', { detail: { reason: 'base:late', grade: window.SX_GRADE || 1 } }));
+      }
+    }).catch(function (e) { window.__hzPending.__base = null; throw e; });
+    return window.__hzPending.__base;
   }
 
   window.loadHanzi = function (reason, grade) {
@@ -74,22 +92,18 @@
     var pack = window.HZ_PACKS[g] || window.HZ_PACKS[1];
     window.__hzLoaded = true;
     var jobs = [];
-    if (!window.__hzBaseReady) {
-      if (!window.__hzPending.__base) {
-        window.__hzPending.__base = Promise.all(window.HZ_BASE.map(loadHzScript)).then(function () {
-          window.__hzBaseReady = true;
-        }).catch(function (e) { window.__hzPending.__base = null; throw e; });
-      }
-      jobs.push(window.__hzPending.__base);
-    }
+    if (!window.__hzBaseReady) jobs.push(loadHzBase());
     if (window.__hzPacks[pack] !== 'ready') {
       if (!window.__hzPending[pack]) {
         window.__hzPending[pack] = loadHzScript(pack).then(function () {
           window.__hzPacks[pack] = 'ready';
           window.__hzReady = window.__hzBaseReady;
-          document.dispatchEvent(new CustomEvent('hanzi:ready', {
-            detail: { reason: reason, grade: g, pack: pack }
-          }));
+          /* 基础引擎未就绪时不发事件，交由 loadHzBase 完成后补发，避免笔顺页拿到空 writer */
+          if (window.__hzReady) {
+            document.dispatchEvent(new CustomEvent('hanzi:ready', {
+              detail: { reason: reason, grade: g, pack: pack }
+            }));
+          }
         }).catch(function (e) { window.__hzPending[pack] = null; throw e; });
       }
       jobs.push(window.__hzPending[pack]);

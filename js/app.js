@@ -1467,7 +1467,12 @@
         S.strokeStep = +v; renderMain();
         break;
       case 'stroke-animate':
-        if (!S.writer) { setStrokeStatus('笔顺动画库未加载，可使用下方逐笔分解图练习。'); break; }
+        if (!S.writer) {
+          setStrokeStatus(sb().supported
+            ? '这个字暂时没有笔顺动画数据，请看下方逐笔分解图。'
+            : '笔顺动画库未加载，可使用下方逐笔分解图练习。');
+          break;
+        }
         sb().call(S.writer, 'cancelQuiz'); S.strokeQuiz = false; S.strokeStep = 0;
         setStrokeMode('animate');
         sb().call(S.writer, 'animateCharacter');
@@ -1492,7 +1497,12 @@
         $$('.order-chip').forEach(function (x) { x.classList.remove('on'); });
         break;
       case 'stroke-quiz':
-        if (!S.writer) { setStrokeStatus('笔顺动画库未加载，描红练习暂不可用。'); break; }
+        if (!S.writer) {
+          setStrokeStatus(sb().supported
+            ? '这个字暂时没有笔顺动画数据，描红练习暂不可用。'
+            : '笔顺动画库未加载，描红练习暂不可用。');
+          break;
+        }
         S.strokeStep = 0;
         setStrokeMode('animate');
         sb().call(S.writer, 'cancelQuiz');
